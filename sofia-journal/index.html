@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sofia's Practice Journal</title>
-<meta name="claude:search" content="A golf practice journal laid out like a scorecard. Log technique reps and notes, play randomized-yardage wedge and mid-iron distance games shot by shot, enter putting test, line game and 9-hole sim scores, then save each session. Shows past sessions, best scores and small trend charts for each drill, and copies a session summary to share with a coach.">
+<meta name="claude:search" content="A golf practice journal laid out like a scorecard. Log technique reps and notes, play randomized-yardage wedge and mid-iron distance games and a target-line accuracy game shot by shot, with rules dropdowns, enter putting test and 9-hole sim scores, then save each session. Shows past sessions, best scores and small trend charts for each drill, and copies a session summary to share with a coach.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -87,6 +87,17 @@ details .da button{min-height:40px;font-size:15px}
 .dots{display:flex;flex-wrap:wrap;gap:4px;margin-top:10px}
 .dots i{font:600 13px Barlow,sans-serif;font-style:normal;padding:2px 7px;border-radius:20px;border:1px solid var(--line);color:var(--mut);white-space:nowrap}
 .dots i.h{background:var(--green);border-color:var(--green);color:#fff}
+.rules{border:0;background:none;margin:6px 0 0}
+.rules summary{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;min-height:36px;border:1px solid var(--line);border-radius:20px;font-size:15px;color:var(--green);list-style:none}
+.rules summary::-webkit-details-marker{display:none}
+.rules summary::before{content:"i";display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--green);color:#fff;font:700 13px Barlow,sans-serif}
+.rules ul{margin:8px 0 4px;padding:10px 12px 10px 28px;background:var(--bg);border-radius:10px;font-size:15px}
+.rules li{margin:2px 0}
+.club{display:flex;align-items:center;gap:10px;margin-top:10px;flex-wrap:wrap}
+.club label{font-weight:600}
+.club input{flex:1;min-width:10em}
+.lb button{min-height:64px;font-size:15px;line-height:1.2;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:6px 8px}
+.lb button span{font:700 22px "Barlow Condensed",sans-serif}
 .done{margin:10px 0 0;font-weight:600;color:var(--green)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -123,9 +134,17 @@ details .da button{min-height:40px;font-size:15px}
 <script>
 {
 const TECH=[["full","Full swing drills"],["lead","Lead hand chips"],["trail","Trail hand chips"],["normal","Normal chips"]];
-const GAMES={wedge15:{name:"Distance wedge game",lo:40,hi:100,win:3,n:15},iron15:{name:"Mid iron distance control",lo:100,hi:160,win:5,n:15}};
-const COMP=[{id:"wedge15",name:"Distance wedge game",max:15,game:1},{id:"iron15",name:"Mid iron distance control",max:15,game:1},{id:"putt20",name:"Putting test",sub:"20 putts from 8 ft or end of mat · putts made",max:20},{id:"line",name:"Don't cross the line game"},{id:"sim",name:"9-hole sim round",sub:"Round score",low:1}];
-const OLD={wedge:"Distance wedge game (old)",putt_n:"Putting: Normal (old)",putt_t:"Putting: Trail hand only (old)",chip_n:"Chipping: Normal (old)",chip_t:"Chipping: Trail hand only (old)",chip_l:"Chipping: Lead hand only (old)"};
+const GAMES={wedge15:{name:"Distance wedge game",lo:40,hi:100,win:3,n:15,max:15},iron15:{name:"Mid iron distance control",lo:100,hi:160,win:5,n:15,max:15},line10:{name:"Don't cross the line game",line:1,n:10,max:100}};
+const LINE=[["c","Within 2 yds of line",10],["r5","2–6 yds right",5],["r6","6+ yds right",0],["l","2+ yds left (crossed)",-5]];
+const LBL={c:"on line",r5:"2–6 R",r6:"6+ R",l:"crossed L"};
+const RULES={wedge15:["A random yardage from 40 to 100 yds shows on screen.","Hit one shot to that number.","Carry within 3 yds long or short = 1 point. Anything else = 0.","Tap Point or No point, then the next yardage shows.","15 shots. Best possible score: 15."],
+ iron15:["A random yardage from 100 to 160 yds shows on screen.","Hit one shot to that number.","Carry within 5 yds long or short = 1 point. Anything else = 0.","Tap Point or No point, then the next yardage shows.","15 shots. Best possible score: 15."],
+ line10:["Pick a target line and enter the club you are using.","Within 2 yds left or right of the line: +10.","More than 2 yds but less than 6 yds right: +5.","6 yds or more right: 0.","More than 2 yds left (crossed the line): −5.","10 shots. Best possible score: 100."],
+ putt20:["20 putts from 8 ft, or from the end of the putting mat.","Enter how many you made, out of 20."]};
+const rulesBox=id=>`<details class="rules"><summary>Rules</summary><ul>${RULES[id].map(r=>`<li>${r}</li>`).join("")}</ul></details>`;
+const ptOf=x=>x.p!==undefined?x.p:(x.hit?1:0);
+const COMP=[{id:"wedge15",name:"Distance wedge game",max:15,game:1},{id:"iron15",name:"Mid iron distance control",max:15,game:1},{id:"putt20",name:"Putting test",sub:"20 putts from 8 ft or end of mat · putts made",max:20},{id:"line10",name:"Don't cross the line game",max:100,game:1},{id:"sim",name:"9-hole sim round",sub:"Round score",low:1}];
+const OLD={line:"Don't cross the line game (old)",wedge:"Distance wedge game (old)",putt_n:"Putting: Normal (old)",putt_t:"Putting: Trail hand only (old)",chip_n:"Chipping: Normal (old)",chip_t:"Chipping: Trail hand only (old)",chip_l:"Chipping: Lead hand only (old)"};
 const KEY="sofia-journal-v1",DKEY="sofia-journal-draft";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -134,45 +153,51 @@ const fmtDate=s=>{const[y,m,d]=s.split("-").map(Number);return new Date(y,m-1,d)
 const ls={get:(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
 let sessions=ls.get(KEY,[]);if(!Array.isArray(sessions))sessions=[];
 let games={};
-const newGame=id=>({shots:[],target:rand(id)});
+const newGame=(id,club)=>GAMES[id].line?{shots:[],club}:{shots:[],target:rand(id)};
+let clubDraft="";
 const rand=id=>{const g=GAMES[id];return g.lo+Math.floor(Math.random()*(g.hi-g.lo+1))};
 
 $("#tech").innerHTML=TECH.map(([id,n])=>`<div class="row"><label class="n lab" for="r_${id}">${n}<small>Reps</small></label><input type="number" inputmode="numeric" min="0" id="r_${id}" aria-label="${n} reps"><input class="note" id="t_${id}" placeholder="Notes" aria-label="${n} notes"></div>`).join("");
-$("#comp").innerHTML=COMP.map(c=>c.game?`<div class="game" id="g_${c.id}"></div>`:`<div class="row"><label class="n lab" for="s_${c.id}">${c.name}${c.sub?`<small>${c.sub}</small>`:""}</label><input type="number" inputmode="numeric" min="0" ${c.max?`max="${c.max}"`:""} id="s_${c.id}" aria-label="${c.name} score"></div>`).join("");
+$("#comp").innerHTML=COMP.map(c=>{if(c.game){const g=GAMES[c.id];return `<div class="game"><div class="gh"><b>${g.name}</b><small>${g.line?"Target line · 10 shots · max 100":`${g.lo}–${g.hi} yds · ${g.n} shots`}</small></div>${rulesBox(c.id)}<div id="g_${c.id}"></div></div>`}
+ return `<div class="row"><label class="n lab" for="s_${c.id}">${c.name}${c.sub?`<small>${c.sub}</small>`:""}</label><input type="number" inputmode="numeric" min="0" ${c.max?`max="${c.max}"`:""} id="s_${c.id}" aria-label="${c.name} score">${RULES[c.id]?`<div style="grid-column:1/-1">${rulesBox(c.id)}</div>`:""}</div>`}).join("");
 
 const drawGame=id=>{const g=GAMES[id],st=games[id],box=$("#g_"+id);
- const head=`<div class="gh"><b>${g.name}</b><small>${g.lo}–${g.hi} yds · within ${g.win} yds carry = 1 point · ${g.n} shots</small></div>`;
- if(!st){box.innerHTML=head+`<div class="gx"><button type="button" class="pri" data-g="start" data-id="${id}">Start game</button></div>`;return}
- const pts=st.shots.filter(x=>x.hit).length,k=st.shots.length;
- const dots=k?`<div class="dots">${st.shots.map((x,i)=>`<i class="${x.hit?"h":""}" title="Shot ${i+1}">${x.y}${x.hit?" ✓":""}</i>`).join("")}</div>`:"";
- if(k>=g.n){box.innerHTML=head+`<p class="done">Finished: ${pts} / ${g.n} points</p>`+dots+`<div class="gx"><button type="button" data-g="undo" data-id="${id}">Undo last shot</button><button type="button" data-g="reset" data-id="${id}">Play again</button></div>`;return}
- box.innerHTML=head+`<div class="tgt"><div class="y" aria-live="polite">${st.target}<span>yds</span></div><div class="st">Shot ${k+1} of ${g.n}<b>${pts} pts</b></div></div><div class="gb"><button type="button" class="hit" data-g="hit" data-id="${id}">Point</button><button type="button" data-g="miss" data-id="${id}">No point</button></div>`+dots+`<div class="gx">${k?`<button type="button" data-g="undo" data-id="${id}">Undo last shot</button>`:""}<button type="button" data-g="reset" data-id="${id}">Restart</button></div>`};
+ if(!st){box.innerHTML=g.line?`<div class="club"><label for="club_${id}">Club</label><input id="club_${id}" placeholder="e.g. 7 iron" value="${esc(clubDraft)}"></div><div class="gx"><button type="button" class="pri" data-g="start" data-id="${id}">Start game</button></div>`:`<div class="gx"><button type="button" class="pri" data-g="start" data-id="${id}">Start game</button></div>`;return}
+ const pts=st.shots.reduce((a,x)=>a+ptOf(x),0),k=st.shots.length;
+ const dots=k?`<div class="dots">${st.shots.map((x,i)=>g.line?`<i class="${x.p>0?"h":""}" title="Shot ${i+1}">${LBL[x.r]} ${x.p>0?"+":""}${x.p}</i>`:`<i class="${x.hit?"h":""}" title="Shot ${i+1}">${x.y}${x.hit?" ✓":""}</i>`).join("")}</div>`:"";
+ const undo=`<button type="button" data-g="undo" data-id="${id}">Undo last shot</button>`;
+ if(k>=g.n){box.innerHTML=`<p class="done">Finished: ${pts} / ${g.max} points${g.line?" · "+esc(st.club):""}</p>`+dots+`<div class="gx">${undo}<button type="button" data-g="reset" data-id="${id}">Play again</button></div>`;return}
+ const big=g.line?`<div class="y" style="font-size:clamp(30px,9vw,40px)">${esc(st.club)}</div>`:`<div class="y" aria-live="polite">${st.target}<span>yds</span></div>`;
+ const btns=g.line?`<div class="gb lb">${LINE.map(([r,t,v])=>`<button type="button" class="${v>0?"hit":""}" data-g="ln" data-r="${r}" data-id="${id}">${t}<span>${v>0?"+":""}${v}</span></button>`).join("")}</div>`:`<div class="gb"><button type="button" class="hit" data-g="hit" data-id="${id}">Point</button><button type="button" data-g="miss" data-id="${id}">No point</button></div>`;
+ box.innerHTML=`<div class="tgt">${big}<div class="st">Shot ${k+1} of ${g.n}<b>${pts} pts</b></div></div>`+btns+dots+`<div class="gx">${k?undo:""}<button type="button" data-g="reset" data-id="${id}">Restart</button></div>`};
 const drawGames=()=>Object.keys(GAMES).forEach(drawGame);
 let resetArm=null;
 $("#comp").addEventListener("click",e=>{const b=e.target.closest("button[data-g]");if(!b)return;const id=b.dataset.id,a=b.dataset.g,st=games[id];
- if(a==="start")games[id]=newGame(id);
+ if(a==="start"){if(GAMES[id].line){const c=$("#club_"+id).value.trim();if(!c){say("Enter your club first.");$("#club_"+id).focus();return}games[id]=newGame(id,c)}else games[id]=newGame(id)}
+ if(a==="ln"){const L=LINE.find(x=>x[0]===b.dataset.r);st.shots.push({r:L[0],p:L[2]})}
  if(a==="hit"||a==="miss"){st.shots.push({y:st.target,hit:a==="hit"});st.target=rand(id)}
- if(a==="undo"&&st.shots.length){const l=st.shots.pop();st.target=l.y}
- if(a==="reset"){if(st.shots.length&&st.shots.length<GAMES[id].n&&resetArm!==id){resetArm=id;b.textContent="Tap again to restart";return}games[id]=newGame(id)}
+ if(a==="undo"&&st.shots.length){const l=st.shots.pop();if(l.y!==undefined)st.target=l.y}
+ if(a==="reset"){if(st.shots.length&&st.shots.length<GAMES[id].n&&resetArm!==id){resetArm=id;b.textContent="Tap again to restart";return}games[id]=GAMES[id].line?undefined:newGame(id);if(GAMES[id].line){clubDraft=st.club;delete games[id]}}
  resetArm=null;drawGame(id);saveDraft()});
 
-const read=()=>{const s={date:$("#date").value||today(),notes:$("#sn").value.trim(),reps:{},tnotes:{},scores:{},games:{},saved:Date.now()};
+const read=()=>{const s={date:$("#date").value||today(),notes:$("#sn").value.trim(),reps:{},tnotes:{},scores:{},games:{},clubs:{},saved:Date.now()};
  TECH.forEach(([id])=>{const r=$("#r_"+id).value,n=$("#t_"+id).value.trim();if(r!=="")s.reps[id]=Number(r);if(n)s.tnotes[id]=n});
- COMP.forEach(c=>{if(c.game){const st=games[c.id];if(st&&st.shots.length){s.games[c.id]=st.shots.map(x=>({...x}));if(st.shots.length>=GAMES[c.id].n)s.scores[c.id]=st.shots.filter(x=>x.hit).length}}else{const v=$("#s_"+c.id).value;if(v!=="")s.scores[c.id]=Number(v)}});return s};
+ COMP.forEach(c=>{if(c.game){const st=games[c.id];if(st&&st.shots.length){s.games[c.id]=st.shots.map(x=>({...x}));if(st.club)s.clubs[c.id]=st.club;if(st.shots.length>=GAMES[c.id].n)s.scores[c.id]=st.shots.reduce((a,x)=>a+ptOf(x),0)}}else{const v=$("#s_"+c.id).value;if(v!=="")s.scores[c.id]=Number(v)}});return s};
 const isEmpty=s=>!Object.keys(s.reps).length&&!Object.keys(s.tnotes).length&&!Object.keys(s.scores).length&&!Object.keys(s.games).length&&!s.notes;
-const saveDraft=()=>{const d=read();d.live=games;ls.set(DKEY,d)};
+const saveDraft=()=>{const d=read();d.live=games;d.club=clubDraft;ls.set(DKEY,d)};
 const fill=d=>{$("#date").value=d.date||today();$("#sn").value=d.notes||"";
  TECH.forEach(([id])=>{$("#r_"+id).value=d.reps?.[id]??"";$("#t_"+id).value=d.tnotes?.[id]??""});
- COMP.forEach(c=>{if(!c.game)$("#s_"+c.id).value=d.scores?.[c.id]??""});games=d.live||{};drawGames()};
+ COMP.forEach(c=>{if(!c.game)$("#s_"+c.id).value=d.scores?.[c.id]??""});games=d.live||{};clubDraft=d.club||"";drawGames()};
 const blank=()=>{fill({});ls.del(DKEY);$("#out").style.display="none"};
 
 const textOf=s=>{let t="Sofia's practice: "+fmtDate(s.date)+"\n";
  const tl=TECH.filter(([id])=>s.reps?.[id]!==undefined||s.tnotes?.[id]).map(([id,n])=>"  "+n+": "+(s.reps?.[id]!==undefined?s.reps[id]+" reps":"")+(s.tnotes?.[id]?(s.reps?.[id]!==undefined?" (":"")+s.tnotes[id]+(s.reps?.[id]!==undefined?")":""):""));
  if(tl.length)t+="\nTechnique\n"+tl.join("\n")+"\n";
  const cl=[];COMP.forEach(c=>{const v=s.scores?.[c.id],gm=s.games?.[c.id];
-  if(v!==undefined)cl.push("  "+c.name+": "+v+(c.max?" / "+c.max:""));
-  else if(gm)cl.push("  "+c.name+": "+gm.filter(x=>x.hit).length+" pts after "+gm.length+" of "+GAMES[c.id].n+" shots (unfinished)");
-  if(gm&&gm.length)cl.push("    Yardages: "+gm.map(x=>x.y+(x.hit?"✓":"✗")).join(" "))});
+  const club=s.clubs?.[c.id]?" ("+s.clubs[c.id]+")":"";
+  if(v!==undefined)cl.push("  "+c.name+": "+v+(c.max?" / "+c.max:"")+club);
+  else if(gm)cl.push("  "+c.name+": "+gm.reduce((a,x)=>a+ptOf(x),0)+" pts after "+gm.length+" of "+GAMES[c.id].n+" shots (unfinished)"+club);
+  if(gm&&gm.length)cl.push(GAMES[c.id].line?"    Shots: "+gm.map(x=>LBL[x.r]+" "+(x.p>0?"+":"")+x.p).join(", "):"    Yardages: "+gm.map(x=>x.y+(x.hit?"✓":"✗")).join(" "))});
  Object.keys(OLD).forEach(k=>{if(s.scores?.[k]!==undefined)cl.push("  "+OLD[k]+": "+s.scores[k]+(s.notes2?.[k]?" ("+s.notes2[k]+")":""))});
  if(cl.length)t+="\nCompetitive\n"+cl.join("\n")+"\n";
  if(s.notes)t+="\nNotes: "+s.notes+"\n";return t};
@@ -205,7 +230,7 @@ const render=()=>{
   return `<details><summary>${esc(fmtDate(s.date))}<small>${reps?reps+" reps · ":""}${sc} score${sc===1?"":"s"}</small></summary><pre>${esc(textOf(s).split("\n").slice(1).join("\n").trim())}</pre><div class="da"><button type="button" data-c="${s.saved}">Copy to share</button><button type="button" data-d="${s.saved}">Delete</button></div></details>`}).join(""):`<p class="empty">No sessions yet.</p>`;
  $("#shareall").style.display=list.length?"":"none";drawTrends()};
 
-$("#f").addEventListener("input",saveDraft);
+$("#f").addEventListener("input",e=>{if(e.target.id==="club_line10")clubDraft=e.target.value;saveDraft()});
 $("#f").addEventListener("submit",e=>{e.preventDefault();const s=read();
  if(isEmpty(s)){say("Enter some reps or a score first.");return}
  sessions.push(s);const ok=ls.set(KEY,sessions);blank();
