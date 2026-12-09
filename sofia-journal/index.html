@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sofia's Practice Journal</title>
-<meta name="claude:search" content="A golf practice journal laid out like a scorecard. Enter scores and notes for wedge and line games, putting and chipping tests by hand, and a 9-hole simulated round, then save each session. Shows past sessions and best scores, and copies a session summary to share with a coach.">
+<meta name="claude:search" content="A golf practice journal laid out like a scorecard. Enter scores and notes for wedge and line games, putting and chipping tests by hand, and a 9-hole simulated round, then save each session. Shows past sessions, best scores and small trend charts for each drill, and copies a session summary to share with a coach.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -57,6 +57,16 @@ details .da{display:flex;gap:8px;flex-wrap:wrap;padding:0 14px 12px}
 details .da button{min-height:40px;font-size:15px}
 #out{width:100%;min-height:140px;margin-top:8px;display:none}
 .small{font-size:14px;color:var(--mut)}
+.trends{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:10px}
+.tr{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.tr h4{margin:0;font:600 15px/1.3 Barlow,sans-serif;color:var(--mut)}
+.tr .nums{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:2px 0 4px}
+.tr .nums b{font:700 28px/1 "Barlow Condensed",sans-serif}
+.tr .nums span{font-size:14px;color:var(--mut);white-space:nowrap}
+.up{color:var(--green)!important;font-weight:600}.dn{color:light-dark(#b3261e,#ff8a80)!important;font-weight:600}
+.tr svg{display:block;width:100%;height:84px}
+.tr svg text{font:13px Barlow,sans-serif;fill:var(--mut)}
+.tr .wait{height:84px;display:grid;place-items:center;color:var(--mut);font-size:14px;border:1px dashed var(--line);border-radius:8px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -84,6 +94,7 @@ details .da button{min-height:40px;font-size:15px}
   <p class="small">Sessions are saved on this device. Use Copy to share to send them to Coach.</p>
   <button type="button" id="shareall">Copy all sessions</button>
 </section>
+<section><h3>Trends</h3><p class="small" style="margin-top:-4px">Change compares the latest score with the average of the 5 sessions before it. For the sim round, lower is better.</p><div class="trends" id="trends"></div></section>
 </main>
 <script>
 {
@@ -116,6 +127,30 @@ const textOf=s=>{let t="Sofia's practice: "+fmtDate(s.date)+"\n";let g="";
 const say=m=>{$("#msg").textContent=m;clearTimeout(say.t);say.t=setTimeout(()=>$("#msg").textContent="",4000)};
 const copy=async txt=>{const o=$("#out");try{await navigator.clipboard.writeText(txt);o.style.display="none";say("Copied. Paste it into a text or email to Coach.")}catch(e){o.value=txt;o.style.display="block";o.focus();o.select();say("Select the text below and copy it.")}};
 
+const trendBox=$("#trends");
+const drawTrends=()=>{
+ const ord=[...sessions].sort((a,b)=>a.date.localeCompare(b.date)||a.saved-b.saved);
+ trendBox.innerHTML=ALL.map(a=>{
+  const pts=ord.filter(s=>s.scores[a.id]!==undefined).map(s=>({d:s.date,v:s.scores[a.id]}));
+  const label=a.group==="Games"?a.name:a.group==="9-hole sim round"?"9-hole sim round":a.group.replace(" tests","")+": "+a.name;
+  const low=a.id==="sim";
+  if(pts.length<3)return `<div class="tr"><h4>${esc(label)}</h4><div class="nums"><b>${pts.length?esc(pts[pts.length-1].v):"–"}</b><span>${pts.length} of 3 sessions</span></div><div class="wait">Need 3 sessions</div></div>`;
+  const vals=pts.map(p=>p.v),last=vals[vals.length-1],prev=vals.slice(-6,-1),avg=prev.reduce((x,y)=>x+y,0)/prev.length;
+  const diff=Math.round((last-avg)*10)/10,good=low?diff<0:diff>0,best=low?Math.min(...vals):Math.max(...vals);
+  const ch=diff===0?`<span>level with avg</span>`:`<span class="${good?"up":"dn"}">${diff>0?"+":"−"}${Math.abs(diff)} vs avg</span>`;
+  return `<div class="tr"><h4>${esc(label)}</h4><div class="nums"><b>${esc(last)}</b>${ch}<span>best ${esc(best)}</span></div><svg data-id="${a.id}" aria-label="${esc(label)} trend"></svg></div>`}).join("");
+ trendBox.querySelectorAll("svg[data-id]").forEach(sv=>{
+  const id=sv.dataset.id,vals=ord.filter(s=>s.scores[id]!==undefined).map(s=>s.scores[id]);
+  const W=sv.clientWidth||260,H=84,l=30,r=8,t=8,b=8;
+  let lo=Math.min(...vals),hi=Math.max(...vals);if(lo===hi){lo-=1;hi+=1}
+  const x=i=>l+(vals.length===1?0:i*(W-l-r)/(vals.length-1)),y=v=>t+(hi-v)/(hi-lo)*(H-t-b);
+  const line=vals.map((v,i)=>(i?"L":"M")+x(i).toFixed(1)+" "+y(v).toFixed(1)).join(" ");
+  const area=line+` L${x(vals.length-1).toFixed(1)} ${H-b} L${l} ${H-b}Z`;
+  const n=vals.length-1;
+  sv.setAttribute("viewBox",`0 0 ${W} ${H}`);
+  sv.innerHTML=`<line x1="${l}" x2="${W-r}" y1="${y(hi)}" y2="${y(hi)}" stroke="var(--line)"/><line x1="${l}" x2="${W-r}" y1="${y(lo)}" y2="${y(lo)}" stroke="var(--line)"/><text x="${l-6}" y="${y(hi)+4}" text-anchor="end">${esc(hi)}</text><text x="${l-6}" y="${y(lo)+4}" text-anchor="end">${esc(lo)}</text><path d="${area}" fill="var(--green)" opacity=".12"/><path d="${line}" fill="none" stroke="var(--green)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>${vals.length<=30?vals.map((v,i)=>`<circle cx="${x(i)}" cy="${y(v)}" r="${i===n?4.5:2.5}" fill="${i===n?"var(--flag)":"var(--green)"}" stroke="var(--card)" stroke-width="1.5"/>`).join(""):""}`});
+};
+let tw=0;const tro=new ResizeObserver(()=>{if(trendBox.clientWidth!==tw){tw=trendBox.clientWidth;drawTrends()}});tro.observe(trendBox);
 const render=()=>{
  const best=ALL.map(a=>{const v=sessions.map(s=>s.scores[a.id]).filter(x=>x!==undefined);
   if(!v.length)return"";const hi=Math.max(...v),lo=Math.min(...v);
@@ -124,6 +159,7 @@ const render=()=>{
  const list=[...sessions].sort((a,b)=>b.date.localeCompare(a.date)||b.saved-a.saved);
  $("#hist").innerHTML=list.length?list.map(s=>`<details><summary>${esc(fmtDate(s.date))}<small>${Object.keys(s.scores).length} scores${s.scores.sim!==undefined?" · round "+esc(s.scores.sim):""}</small></summary><pre>${esc(textOf(s).split("\n").slice(1).join("\n").trim())}</pre><div class="da"><button type="button" data-c="${s.saved}">Copy to share</button><button type="button" data-d="${s.saved}">Delete</button></div></details>`).join(""):`<p class="empty">No sessions yet.</p>`;
  $("#shareall").style.display=list.length?"":"none";
+ drawTrends();
 };
 
 $("#f").addEventListener("submit",e=>{e.preventDefault();const s=read();
