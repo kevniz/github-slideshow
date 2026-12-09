@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sofia's Practice Journal</title>
-<meta name="claude:search" content="A golf practice journal laid out like a scorecard. Log technique reps and notes, play randomized-yardage wedge and mid-iron distance games and a target-line accuracy game shot by shot, with rules dropdowns, enter putting test and 9-hole sim scores, then save each session. Shows past sessions, best scores and small trend charts for each drill, and copies a session summary to share with a coach.">
+<meta name="claude:search" content="A golf practice journal laid out like a scorecard. Log technique reps and notes, play randomized-yardage wedge and mid-iron distance games and a target-line accuracy game shot by shot, with rules dropdowns and a weekly sessions goal tracker, enter putting test and 9-hole sim scores, then save each session. Shows past sessions, best scores and small trend charts for each drill, and copies a session summary to share with a coach.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -98,6 +98,23 @@ details .da button{min-height:40px;font-size:15px}
 .club input{flex:1;min-width:10em}
 .lb button{min-height:64px;font-size:15px;line-height:1.2;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:6px 8px}
 .lb button span{font:700 22px "Barlow Condensed",sans-serif}
+.goal{padding:14px 16px;margin-bottom:12px}
+.gtop{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.gtop b{font:700 22px/1.1 "Barlow Condensed",sans-serif}
+.gtop b.met{color:var(--green)}
+.gtop button{min-height:36px;font-size:15px;padding:0 12px}
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-top:10px}
+.week div{text-align:center;border:1px solid var(--line);border-radius:8px;padding:4px 0;font-size:14px;color:var(--mut);line-height:1.3}
+.week div b{display:block;font:700 18px/1.2 "Barlow Condensed",sans-serif;color:var(--line)}
+.week div.on{background:var(--green);border-color:var(--green);color:#fff}
+.week div.on b{color:var(--flag)}
+.week div.today{outline:2px solid var(--flag);outline-offset:1px}
+.past{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;font-size:14px;color:var(--mut);align-items:center}
+.past i{font-style:normal;padding:2px 8px;border-radius:20px;border:1px solid var(--line);white-space:nowrap}
+.past i.m{border-color:var(--green);color:var(--green);font-weight:600}
+.gedit{display:flex;align-items:center;gap:10px;margin-top:10px;flex-wrap:wrap}
+.gedit button{min-width:44px;padding:0 12px}
+.gedit output{font:700 28px "Barlow Condensed",sans-serif;min-width:1.5em;text-align:center}
 .done{margin:10px 0 0;font-weight:600;color:var(--green)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -108,6 +125,7 @@ details .da button{min-height:40px;font-size:15px}
   <svg class="flag" viewBox="0 0 46 60" aria-hidden="true"><rect x="8" y="4" width="3" height="52" fill="#fff"/><path d="M11 5 L42 14 L11 24Z" fill="#ffd23f"/><ellipse cx="10" cy="56" rx="9" ry="3" fill="#0e3a20"/></svg>
 </div></header>
 <main>
+<div class="card goal" id="goal"></div>
 <form class="card" id="f" autocomplete="off">
   <div class="top"><label for="date">Date</label><input type="date" id="date" required></div>
   <h2 class="sec" style="border-top:0">Technique<small>Reps and notes</small></h2>
@@ -204,6 +222,23 @@ const textOf=s=>{let t="Sofia's practice: "+fmtDate(s.date)+"\n";
 const say=m=>{$("#msg").textContent=m;clearTimeout(say.t);say.t=setTimeout(()=>$("#msg").textContent="",4000)};
 const copy=async txt=>{const o=$("#out");try{await navigator.clipboard.writeText(txt);o.style.display="none";say("Copied. Paste it into a text or email to Coach.")}catch(e){o.value=txt;o.style.display="block";o.focus();o.select();say("Select the text below and copy it.")}};
 
+const GKEY="sofia-journal-goal";let goal=Number(ls.get(GKEY,3))||3,gEdit=false;
+const ymd=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+const monday=d=>{const m=new Date(d.getFullYear(),d.getMonth(),d.getDate());m.setDate(m.getDate()-(m.getDay()+6)%7);return m};
+const weekDays=start=>[...Array(7)].map((_,i)=>{const d=new Date(start);d.setDate(d.getDate()+i);return ymd(d)});
+const weekCount=(start,extra)=>{const set=new Set(sessions.map(s=>s.date));if(extra)set.add(extra);return weekDays(start).filter(d=>set.has(d)).length};
+const weekLine=extra=>"This week: "+weekCount(monday(new Date()),extra)+" of "+goal+" practice sessions";
+const drawGoal=()=>{const start=monday(new Date()),days=weekDays(start),set=new Set(sessions.map(s=>s.date)),t=today();
+ const n=days.filter(d=>set.has(d)).length,met=n>=goal;
+ const past=[4,3,2,1].map(w=>{const st=new Date(start);st.setDate(st.getDate()-7*w);const c=weekCount(st);
+  return `<i class="${c>=goal?"m":""}" title="Week of ${st.toLocaleDateString(undefined,{month:"short",day:"numeric"})}">${st.toLocaleDateString(undefined,{month:"short",day:"numeric"})}: ${c}/${goal}${c>=goal?" ✓":""}</i>`}).join("");
+ $("#goal").innerHTML=`<div class="gtop"><div><b class="${met?"met":""}">${met?"Goal met! ":""}${n} of ${goal} sessions this week</b></div><button type="button" id="gbtn">${gEdit?"Done":"Edit goal"}</button></div>`+
+ (gEdit?`<div class="gedit"><span>Sessions per week</span><button type="button" data-s="-1" aria-label="Fewer">−</button><output>${goal}</output><button type="button" data-s="1" aria-label="More">+</button></div>`:"")+
+ `<div class="week">${days.map((d,i)=>`<div class="${set.has(d)?"on":""} ${d===t?"today":""}">${"MTWTFSS"[i]}<b>${set.has(d)?"✓":Number(d.slice(8))}</b></div>`).join("")}</div><div class="past">Last 4 weeks (goal ${goal}): ${past}</div>`};
+$("#goal").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+ if(b.id==="gbtn")gEdit=!gEdit;
+ if(b.dataset.s){goal=Math.min(7,Math.max(1,goal+Number(b.dataset.s)));ls.set(GKEY,goal)}
+ drawGoal()});
 const trendBox=$("#trends");
 const ordered=()=>[...sessions].sort((a,b)=>a.date.localeCompare(b.date)||a.saved-b.saved);
 const drawTrends=()=>{const ord=ordered();
@@ -228,20 +263,20 @@ const render=()=>{
  const list=[...sessions].sort((a,b)=>b.date.localeCompare(a.date)||b.saved-a.saved);
  $("#hist").innerHTML=list.length?list.map(s=>{const reps=Object.values(s.reps||{}).reduce((a,b)=>a+b,0),sc=Object.keys(s.scores||{}).length;
   return `<details><summary>${esc(fmtDate(s.date))}<small>${reps?reps+" reps · ":""}${sc} score${sc===1?"":"s"}</small></summary><pre>${esc(textOf(s).split("\n").slice(1).join("\n").trim())}</pre><div class="da"><button type="button" data-c="${s.saved}">Copy to share</button><button type="button" data-d="${s.saved}">Delete</button></div></details>`}).join(""):`<p class="empty">No sessions yet.</p>`;
- $("#shareall").style.display=list.length?"":"none";drawTrends()};
+ $("#shareall").style.display=list.length?"":"none";drawTrends();drawGoal()};
 
 $("#f").addEventListener("input",e=>{if(e.target.id==="club_line10")clubDraft=e.target.value;saveDraft()});
 $("#f").addEventListener("submit",e=>{e.preventDefault();const s=read();
  if(isEmpty(s)){say("Enter some reps or a score first.");return}
  sessions.push(s);const ok=ls.set(KEY,sessions);blank();
  say(ok?"Session saved.":"Saved for now, but this browser can't keep it after closing. Copy to share before you leave.");render()});
-$("#share").addEventListener("click",()=>{const s=read();if(isEmpty(s)){say("Enter something to share.");return}copy(textOf(s))});
+$("#share").addEventListener("click",()=>{const s=read();if(isEmpty(s)){say("Enter something to share.");return}copy(textOf(s)+"\n"+weekLine(s.date))});
 let clearArm=false;
 $("#clear").addEventListener("click",e=>{if(!clearArm){clearArm=true;e.target.textContent="Tap again to clear";setTimeout(()=>{clearArm=false;e.target.textContent="Clear form"},3000);return}clearArm=false;e.target.textContent="Clear form";blank()});
-$("#shareall").addEventListener("click",()=>copy(ordered().map(textOf).join("\n————\n\n")));
+$("#shareall").addEventListener("click",()=>copy(ordered().map(textOf).join("\n————\n\n")+"\n"+weekLine()));
 let pendingDel=null;
 $("#hist").addEventListener("click",e=>{const c=e.target.dataset.c,d=e.target.dataset.d;
- if(c)copy(textOf(sessions.find(s=>String(s.saved)===c)));
+ if(c)copy(textOf(sessions.find(s=>String(s.saved)===c))+"\n"+weekLine());
  if(d){if(pendingDel!==d){pendingDel=d;e.target.textContent="Tap again to delete";return}
   sessions=sessions.filter(s=>String(s.saved)!==d);pendingDel=null;ls.set(KEY,sessions);render()}});
 fill(ls.get(DKEY,{}));render();
