@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sofia's Practice Journal</title>
-<meta name="claude:search" content="A golf practice journal laid out like a scorecard. Enter scores and notes for wedge and line games, putting and chipping tests by hand, and a 9-hole simulated round, then save each session. Shows past sessions, best scores and small trend charts for each drill, and copies a session summary to share with a coach.">
+<meta name="claude:search" content="A golf practice journal laid out like a scorecard. Log technique reps and notes, play randomized-yardage wedge and mid-iron distance games shot by shot, enter putting test, line game and 9-hole sim scores, then save each session. Shows past sessions, best scores and small trend charts for each drill, and copies a session summary to share with a coach.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 /* VOICE everyday, quick to use at the range
    IDEA a printed golf scorecard: ruled rows, a score box at the right of each
-   PICTURE the card itself, drill rows with big score boxes
+   PICTURE the card itself; the live game shows a big target yardage
    COLOUR fairway green band, white card, flag yellow accent
    TYPE Barlow Condensed + Barlow
    LAYOUT one calm column; card first, then share, then history */
@@ -67,18 +67,42 @@ details .da button{min-height:40px;font-size:15px}
 .tr svg{display:block;width:100%;height:84px}
 .tr svg text{font:13px Barlow,sans-serif;fill:var(--mut)}
 .tr .wait{height:84px;display:grid;place-items:center;color:var(--mut);font-size:14px;border:1px dashed var(--line);border-radius:8px}
+.sec{font:700 24px/1.1 "Barlow Condensed",sans-serif;margin:0;padding:14px 16px 4px;border-top:2px solid var(--green)}
+.sec small{display:block;font:500 14px Barlow,sans-serif;color:var(--mut)}
+.row .lab small{display:block;font-weight:400;font-size:14px;color:var(--mut)}
+.game{padding:12px 16px 14px;border-top:1px solid var(--line)}
+.game .gh{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.game .gh b{font-weight:600}
+.game .gh small{color:var(--mut);font-size:14px}
+.tgt{margin:10px 0;background:var(--band);color:#fff;border-radius:12px;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.tgt .y{font:700 clamp(48px,14vw,64px)/1 "Barlow Condensed",sans-serif}
+.tgt .y span{font-size:24px;margin-left:4px;color:#cfe6d6}
+.tgt .st{text-align:right;font-size:15px;color:#cfe6d6}
+.tgt .st b{display:block;font:700 30px/1 "Barlow Condensed",sans-serif;color:var(--flag)}
+.gb{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.gb button{min-height:56px;font-size:18px}
+.gb .hit{background:var(--green);color:#fff}
+.gx{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.gx button{min-height:40px;font-size:15px;padding:0 14px}
+.dots{display:flex;flex-wrap:wrap;gap:4px;margin-top:10px}
+.dots i{font:600 13px Barlow,sans-serif;font-style:normal;padding:2px 7px;border-radius:20px;border:1px solid var(--line);color:var(--mut);white-space:nowrap}
+.dots i.h{background:var(--green);border-color:var(--green);color:#fff}
+.done{margin:10px 0 0;font-weight:600;color:var(--green)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
 <header><div class="in">
-  <div><h1>Sofia's Practice Journal</h1><p>Enter your scores, save, and share with Coach.</p></div>
+  <div><h1>Sofia's Practice Journal</h1><p>Log your practice, play the games, share with Coach.</p></div>
   <svg class="flag" viewBox="0 0 46 60" aria-hidden="true"><rect x="8" y="4" width="3" height="52" fill="#fff"/><path d="M11 5 L42 14 L11 24Z" fill="#ffd23f"/><ellipse cx="10" cy="56" rx="9" ry="3" fill="#0e3a20"/></svg>
 </div></header>
 <main>
 <form class="card" id="f" autocomplete="off">
   <div class="top"><label for="date">Date</label><input type="date" id="date" required></div>
-  <div id="rows"></div>
+  <h2 class="sec" style="border-top:0">Technique<small>Reps and notes</small></h2>
+  <div id="tech"></div>
+  <h2 class="sec">Competitive<small>Scores</small></h2>
+  <div id="comp"></div>
   <div class="sess"><label for="sn" style="font-weight:600">Session notes</label><textarea id="sn" placeholder="How did practice go?"></textarea></div>
   <div class="acts">
     <button type="submit" class="pri" id="save">Save session</button>
@@ -98,83 +122,104 @@ details .da button{min-height:40px;font-size:15px}
 </main>
 <script>
 {
-const DRILLS=[
- {g:"Games",items:[["wedge","Distance wedge game"],["line","Don't cross the line game"]]},
- {g:"Putting tests",items:[["putt_n","Normal",1],["putt_t","Trail hand only",1]]},
- {g:"Chipping",items:[["chip_n","Normal",1],["chip_t","Trail hand only",1],["chip_l","Lead hand only",1]]},
- {g:"9-hole sim round",items:[["sim","Score"]]}
-];
-const ALL=DRILLS.flatMap(d=>d.items.map(i=>({id:i[0],name:i[1],group:d.g,note:!!i[2]})));
-const KEY="sofia-journal-v1";
+const TECH=[["full","Full swing drills"],["lead","Lead hand chips"],["trail","Trail hand chips"],["normal","Normal chips"]];
+const GAMES={wedge15:{name:"Distance wedge game",lo:40,hi:100,win:3,n:15},iron15:{name:"Mid iron distance control",lo:100,hi:160,win:5,n:15}};
+const COMP=[{id:"wedge15",name:"Distance wedge game",max:15,game:1},{id:"iron15",name:"Mid iron distance control",max:15,game:1},{id:"putt20",name:"Putting test",sub:"20 putts from 8 ft or end of mat · putts made",max:20},{id:"line",name:"Don't cross the line game"},{id:"sim",name:"9-hole sim round",sub:"Round score",low:1}];
+const OLD={wedge:"Distance wedge game (old)",putt_n:"Putting: Normal (old)",putt_t:"Putting: Trail hand only (old)",chip_n:"Chipping: Normal (old)",chip_t:"Chipping: Trail hand only (old)",chip_l:"Chipping: Lead hand only (old)"};
+const KEY="sofia-journal-v1",DKEY="sofia-journal-draft";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
 const fmtDate=s=>{const[y,m,d]=s.split("-").map(Number);return new Date(y,m-1,d).toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric",year:"numeric"})};
-let sessions=[];
-try{sessions=JSON.parse(localStorage.getItem(KEY)||"[]")}catch(e){sessions=[]}
-const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(sessions));return true}catch(e){return false}};
+const ls={get:(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
+let sessions=ls.get(KEY,[]);if(!Array.isArray(sessions))sessions=[];
+let games={};
+const newGame=id=>({shots:[],target:rand(id)});
+const rand=id=>{const g=GAMES[id];return g.lo+Math.floor(Math.random()*(g.hi-g.lo+1))};
 
-$("#rows").innerHTML=DRILLS.map(d=>`<h2>${d.g}</h2>`+d.items.map(([id,name,n])=>`<div class="row"><label class="n" for="s_${id}">${d.g==="9-hole sim round"?"Round score":name}</label><input type="number" inputmode="decimal" id="s_${id}" aria-label="${name} score">${n?`<input class="note" id="n_${id}" placeholder="Notes" aria-label="${name} notes">`:""}</div>`).join("")).join("");
-$("#date").value=today();
+$("#tech").innerHTML=TECH.map(([id,n])=>`<div class="row"><label class="n lab" for="r_${id}">${n}<small>Reps</small></label><input type="number" inputmode="numeric" min="0" id="r_${id}" aria-label="${n} reps"><input class="note" id="t_${id}" placeholder="Notes" aria-label="${n} notes"></div>`).join("");
+$("#comp").innerHTML=COMP.map(c=>c.game?`<div class="game" id="g_${c.id}"></div>`:`<div class="row"><label class="n lab" for="s_${c.id}">${c.name}${c.sub?`<small>${c.sub}</small>`:""}</label><input type="number" inputmode="numeric" min="0" ${c.max?`max="${c.max}"`:""} id="s_${c.id}" aria-label="${c.name} score"></div>`).join("");
 
-const read=()=>{const s={date:$("#date").value||today(),notes:$("#sn").value.trim(),scores:{},notes2:{},saved:Date.now()};
- ALL.forEach(a=>{const v=$("#s_"+a.id).value;if(v!=="")s.scores[a.id]=Number(v);const n=$("#n_"+a.id);if(n&&n.value.trim())s.notes2[a.id]=n.value.trim()});return s};
-const textOf=s=>{let t="Sofia's practice: "+fmtDate(s.date)+"\n";let g="";
- ALL.forEach(a=>{const v=s.scores[a.id],n=s.notes2[a.id];if(v===undefined&&!n)return;
-  if(a.group!==g){g=a.group;t+="\n"+g+"\n"}
-  t+="  "+(a.group==="9-hole sim round"?"Round score":a.name)+": "+(v??"–")+(n?" ("+n+")":"")+"\n"});
+const drawGame=id=>{const g=GAMES[id],st=games[id],box=$("#g_"+id);
+ const head=`<div class="gh"><b>${g.name}</b><small>${g.lo}–${g.hi} yds · within ${g.win} yds carry = 1 point · ${g.n} shots</small></div>`;
+ if(!st){box.innerHTML=head+`<div class="gx"><button type="button" class="pri" data-g="start" data-id="${id}">Start game</button></div>`;return}
+ const pts=st.shots.filter(x=>x.hit).length,k=st.shots.length;
+ const dots=k?`<div class="dots">${st.shots.map((x,i)=>`<i class="${x.hit?"h":""}" title="Shot ${i+1}">${x.y}${x.hit?" ✓":""}</i>`).join("")}</div>`:"";
+ if(k>=g.n){box.innerHTML=head+`<p class="done">Finished: ${pts} / ${g.n} points</p>`+dots+`<div class="gx"><button type="button" data-g="undo" data-id="${id}">Undo last shot</button><button type="button" data-g="reset" data-id="${id}">Play again</button></div>`;return}
+ box.innerHTML=head+`<div class="tgt"><div class="y" aria-live="polite">${st.target}<span>yds</span></div><div class="st">Shot ${k+1} of ${g.n}<b>${pts} pts</b></div></div><div class="gb"><button type="button" class="hit" data-g="hit" data-id="${id}">Point</button><button type="button" data-g="miss" data-id="${id}">No point</button></div>`+dots+`<div class="gx">${k?`<button type="button" data-g="undo" data-id="${id}">Undo last shot</button>`:""}<button type="button" data-g="reset" data-id="${id}">Restart</button></div>`};
+const drawGames=()=>Object.keys(GAMES).forEach(drawGame);
+let resetArm=null;
+$("#comp").addEventListener("click",e=>{const b=e.target.closest("button[data-g]");if(!b)return;const id=b.dataset.id,a=b.dataset.g,st=games[id];
+ if(a==="start")games[id]=newGame(id);
+ if(a==="hit"||a==="miss"){st.shots.push({y:st.target,hit:a==="hit"});st.target=rand(id)}
+ if(a==="undo"&&st.shots.length){const l=st.shots.pop();st.target=l.y}
+ if(a==="reset"){if(st.shots.length&&st.shots.length<GAMES[id].n&&resetArm!==id){resetArm=id;b.textContent="Tap again to restart";return}games[id]=newGame(id)}
+ resetArm=null;drawGame(id);saveDraft()});
+
+const read=()=>{const s={date:$("#date").value||today(),notes:$("#sn").value.trim(),reps:{},tnotes:{},scores:{},games:{},saved:Date.now()};
+ TECH.forEach(([id])=>{const r=$("#r_"+id).value,n=$("#t_"+id).value.trim();if(r!=="")s.reps[id]=Number(r);if(n)s.tnotes[id]=n});
+ COMP.forEach(c=>{if(c.game){const st=games[c.id];if(st&&st.shots.length){s.games[c.id]=st.shots.map(x=>({...x}));if(st.shots.length>=GAMES[c.id].n)s.scores[c.id]=st.shots.filter(x=>x.hit).length}}else{const v=$("#s_"+c.id).value;if(v!=="")s.scores[c.id]=Number(v)}});return s};
+const isEmpty=s=>!Object.keys(s.reps).length&&!Object.keys(s.tnotes).length&&!Object.keys(s.scores).length&&!Object.keys(s.games).length&&!s.notes;
+const saveDraft=()=>{const d=read();d.live=games;ls.set(DKEY,d)};
+const fill=d=>{$("#date").value=d.date||today();$("#sn").value=d.notes||"";
+ TECH.forEach(([id])=>{$("#r_"+id).value=d.reps?.[id]??"";$("#t_"+id).value=d.tnotes?.[id]??""});
+ COMP.forEach(c=>{if(!c.game)$("#s_"+c.id).value=d.scores?.[c.id]??""});games=d.live||{};drawGames()};
+const blank=()=>{fill({});ls.del(DKEY);$("#out").style.display="none"};
+
+const textOf=s=>{let t="Sofia's practice: "+fmtDate(s.date)+"\n";
+ const tl=TECH.filter(([id])=>s.reps?.[id]!==undefined||s.tnotes?.[id]).map(([id,n])=>"  "+n+": "+(s.reps?.[id]!==undefined?s.reps[id]+" reps":"")+(s.tnotes?.[id]?(s.reps?.[id]!==undefined?" (":"")+s.tnotes[id]+(s.reps?.[id]!==undefined?")":""):""));
+ if(tl.length)t+="\nTechnique\n"+tl.join("\n")+"\n";
+ const cl=[];COMP.forEach(c=>{const v=s.scores?.[c.id],gm=s.games?.[c.id];
+  if(v!==undefined)cl.push("  "+c.name+": "+v+(c.max?" / "+c.max:""));
+  else if(gm)cl.push("  "+c.name+": "+gm.filter(x=>x.hit).length+" pts after "+gm.length+" of "+GAMES[c.id].n+" shots (unfinished)");
+  if(gm&&gm.length)cl.push("    Yardages: "+gm.map(x=>x.y+(x.hit?"✓":"✗")).join(" "))});
+ Object.keys(OLD).forEach(k=>{if(s.scores?.[k]!==undefined)cl.push("  "+OLD[k]+": "+s.scores[k]+(s.notes2?.[k]?" ("+s.notes2[k]+")":""))});
+ if(cl.length)t+="\nCompetitive\n"+cl.join("\n")+"\n";
  if(s.notes)t+="\nNotes: "+s.notes+"\n";return t};
 const say=m=>{$("#msg").textContent=m;clearTimeout(say.t);say.t=setTimeout(()=>$("#msg").textContent="",4000)};
 const copy=async txt=>{const o=$("#out");try{await navigator.clipboard.writeText(txt);o.style.display="none";say("Copied. Paste it into a text or email to Coach.")}catch(e){o.value=txt;o.style.display="block";o.focus();o.select();say("Select the text below and copy it.")}};
 
 const trendBox=$("#trends");
-const drawTrends=()=>{
- const ord=[...sessions].sort((a,b)=>a.date.localeCompare(b.date)||a.saved-b.saved);
- trendBox.innerHTML=ALL.map(a=>{
-  const pts=ord.filter(s=>s.scores[a.id]!==undefined).map(s=>({d:s.date,v:s.scores[a.id]}));
-  const label=a.group==="Games"?a.name:a.group==="9-hole sim round"?"9-hole sim round":a.group.replace(" tests","")+": "+a.name;
-  const low=a.id==="sim";
-  if(pts.length<3)return `<div class="tr"><h4>${esc(label)}</h4><div class="nums"><b>${pts.length?esc(pts[pts.length-1].v):"–"}</b><span>${pts.length} of 3 sessions</span></div><div class="wait">Need 3 sessions</div></div>`;
-  const vals=pts.map(p=>p.v),last=vals[vals.length-1],prev=vals.slice(-6,-1),avg=prev.reduce((x,y)=>x+y,0)/prev.length;
-  const diff=Math.round((last-avg)*10)/10,good=low?diff<0:diff>0,best=low?Math.min(...vals):Math.max(...vals);
+const ordered=()=>[...sessions].sort((a,b)=>a.date.localeCompare(b.date)||a.saved-b.saved);
+const drawTrends=()=>{const ord=ordered();
+ trendBox.innerHTML=COMP.map(c=>{const pts=ord.filter(s=>s.scores?.[c.id]!==undefined).map(s=>s.scores[c.id]);
+  if(pts.length<3)return `<div class="tr"><h4>${esc(c.name)}</h4><div class="nums"><b>${pts.length?esc(pts[pts.length-1]):"–"}</b><span>${pts.length} of 3 sessions</span></div><div class="wait">Need 3 sessions</div></div>`;
+  const last=pts[pts.length-1],prev=pts.slice(-6,-1),avg=prev.reduce((x,y)=>x+y,0)/prev.length;
+  const diff=Math.round((last-avg)*10)/10,good=c.low?diff<0:diff>0,best=c.low?Math.min(...pts):Math.max(...pts);
   const ch=diff===0?`<span>level with avg</span>`:`<span class="${good?"up":"dn"}">${diff>0?"+":"−"}${Math.abs(diff)} vs avg</span>`;
-  return `<div class="tr"><h4>${esc(label)}</h4><div class="nums"><b>${esc(last)}</b>${ch}<span>best ${esc(best)}</span></div><svg data-id="${a.id}" aria-label="${esc(label)} trend"></svg></div>`}).join("");
- trendBox.querySelectorAll("svg[data-id]").forEach(sv=>{
-  const id=sv.dataset.id,vals=ord.filter(s=>s.scores[id]!==undefined).map(s=>s.scores[id]);
-  const W=sv.clientWidth||260,H=84,l=30,r=8,t=8,b=8;
-  let lo=Math.min(...vals),hi=Math.max(...vals);if(lo===hi){lo-=1;hi+=1}
-  const x=i=>l+(vals.length===1?0:i*(W-l-r)/(vals.length-1)),y=v=>t+(hi-v)/(hi-lo)*(H-t-b);
+  return `<div class="tr"><h4>${esc(c.name)}</h4><div class="nums"><b>${esc(last)}${c.max?`<span style="font-size:16px"> /${c.max}</span>`:""}</b>${ch}<span>best ${esc(best)}</span></div><svg data-id="${c.id}" aria-label="${esc(c.name)} trend"></svg></div>`}).join("");
+ trendBox.querySelectorAll("svg[data-id]").forEach(sv=>{const id=sv.dataset.id,vals=ord.filter(s=>s.scores?.[id]!==undefined).map(s=>s.scores[id]);
+  const W=sv.clientWidth||260,H=84,l=30,r=8,t=8,b=8;let lo=Math.min(...vals),hi=Math.max(...vals);if(lo===hi){lo-=1;hi+=1}
+  const x=i=>l+i*(W-l-r)/(vals.length-1),y=v=>t+(hi-v)/(hi-lo)*(H-t-b),n=vals.length-1;
   const line=vals.map((v,i)=>(i?"L":"M")+x(i).toFixed(1)+" "+y(v).toFixed(1)).join(" ");
-  const area=line+` L${x(vals.length-1).toFixed(1)} ${H-b} L${l} ${H-b}Z`;
-  const n=vals.length-1;
   sv.setAttribute("viewBox",`0 0 ${W} ${H}`);
-  sv.innerHTML=`<line x1="${l}" x2="${W-r}" y1="${y(hi)}" y2="${y(hi)}" stroke="var(--line)"/><line x1="${l}" x2="${W-r}" y1="${y(lo)}" y2="${y(lo)}" stroke="var(--line)"/><text x="${l-6}" y="${y(hi)+4}" text-anchor="end">${esc(hi)}</text><text x="${l-6}" y="${y(lo)+4}" text-anchor="end">${esc(lo)}</text><path d="${area}" fill="var(--green)" opacity=".12"/><path d="${line}" fill="none" stroke="var(--green)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>${vals.length<=30?vals.map((v,i)=>`<circle cx="${x(i)}" cy="${y(v)}" r="${i===n?4.5:2.5}" fill="${i===n?"var(--flag)":"var(--green)"}" stroke="var(--card)" stroke-width="1.5"/>`).join(""):""}`});
-};
+  sv.innerHTML=`<line x1="${l}" x2="${W-r}" y1="${y(hi)}" y2="${y(hi)}" stroke="var(--line)"/><line x1="${l}" x2="${W-r}" y1="${y(lo)}" y2="${y(lo)}" stroke="var(--line)"/><text x="${l-6}" y="${y(hi)+4}" text-anchor="end">${esc(hi)}</text><text x="${l-6}" y="${y(lo)+4}" text-anchor="end">${esc(lo)}</text><path d="${line} L${x(n).toFixed(1)} ${H-b} L${l} ${H-b}Z" fill="var(--green)" opacity=".12"/><path d="${line}" fill="none" stroke="var(--green)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>${vals.length<=30?vals.map((v,i)=>`<circle cx="${x(i)}" cy="${y(v)}" r="${i===n?4.5:2.5}" fill="${i===n?"var(--flag)":"var(--green)"}" stroke="var(--card)" stroke-width="1.5"/>`).join(""):""}`})};
 let tw=0;const tro=new ResizeObserver(()=>{if(trendBox.clientWidth!==tw){tw=trendBox.clientWidth;drawTrends()}});tro.observe(trendBox);
-const render=()=>{
- const best=ALL.map(a=>{const v=sessions.map(s=>s.scores[a.id]).filter(x=>x!==undefined);
-  if(!v.length)return"";const hi=Math.max(...v),lo=Math.min(...v);
-  return `<div><span>${esc(a.group==="Games"||a.group==="9-hole sim round"?(a.group==="9-hole sim round"?"9-hole sim":a.name):a.group.replace(" tests","")+": "+a.name)}</span><b>${a.id==="sim"?lo:hi}</b><span>${a.id==="sim"?"lowest":"highest"} of ${v.length}</span></div>`}).join("");
- $("#best").innerHTML=best||`<p class="empty">Save your first session to see best scores here.</p>`;
- const list=[...sessions].sort((a,b)=>b.date.localeCompare(a.date)||b.saved-a.saved);
- $("#hist").innerHTML=list.length?list.map(s=>`<details><summary>${esc(fmtDate(s.date))}<small>${Object.keys(s.scores).length} scores${s.scores.sim!==undefined?" · round "+esc(s.scores.sim):""}</small></summary><pre>${esc(textOf(s).split("\n").slice(1).join("\n").trim())}</pre><div class="da"><button type="button" data-c="${s.saved}">Copy to share</button><button type="button" data-d="${s.saved}">Delete</button></div></details>`).join(""):`<p class="empty">No sessions yet.</p>`;
- $("#shareall").style.display=list.length?"":"none";
- drawTrends();
-};
 
+const render=()=>{
+ const best=COMP.map(c=>{const v=sessions.map(s=>s.scores?.[c.id]).filter(x=>x!==undefined);if(!v.length)return"";
+  return `<div><span>${esc(c.name)}</span><b>${c.low?Math.min(...v):Math.max(...v)}${c.max?" / "+c.max:""}</b><span>${c.low?"lowest":"highest"} of ${v.length}</span></div>`}).join("");
+ $("#best").innerHTML=best||`<p class="empty">Save a competitive score to see best scores here.</p>`;
+ const list=[...sessions].sort((a,b)=>b.date.localeCompare(a.date)||b.saved-a.saved);
+ $("#hist").innerHTML=list.length?list.map(s=>{const reps=Object.values(s.reps||{}).reduce((a,b)=>a+b,0),sc=Object.keys(s.scores||{}).length;
+  return `<details><summary>${esc(fmtDate(s.date))}<small>${reps?reps+" reps · ":""}${sc} score${sc===1?"":"s"}</small></summary><pre>${esc(textOf(s).split("\n").slice(1).join("\n").trim())}</pre><div class="da"><button type="button" data-c="${s.saved}">Copy to share</button><button type="button" data-d="${s.saved}">Delete</button></div></details>`}).join(""):`<p class="empty">No sessions yet.</p>`;
+ $("#shareall").style.display=list.length?"":"none";drawTrends()};
+
+$("#f").addEventListener("input",saveDraft);
 $("#f").addEventListener("submit",e=>{e.preventDefault();const s=read();
- if(!Object.keys(s.scores).length&&!s.notes&&!Object.keys(s.notes2).length){say("Enter at least one score first.");return}
- sessions.push(s);say(store()?"Session saved.":"Saved for now, but this browser can't keep it after closing. Copy to share before you leave.");
- $("#f").reset();$("#date").value=today();render()});
-$("#share").addEventListener("click",()=>{const s=read();if(!Object.keys(s.scores).length&&!s.notes){say("Enter a score to share.");return}copy(textOf(s))});
-$("#clear").addEventListener("click",()=>{$("#f").reset();$("#date").value=today();$("#out").style.display="none"});
-$("#shareall").addEventListener("click",()=>copy([...sessions].sort((a,b)=>a.date.localeCompare(b.date)).map(textOf).join("\n————\n\n")));
+ if(isEmpty(s)){say("Enter some reps or a score first.");return}
+ sessions.push(s);const ok=ls.set(KEY,sessions);blank();
+ say(ok?"Session saved.":"Saved for now, but this browser can't keep it after closing. Copy to share before you leave.");render()});
+$("#share").addEventListener("click",()=>{const s=read();if(isEmpty(s)){say("Enter something to share.");return}copy(textOf(s))});
+let clearArm=false;
+$("#clear").addEventListener("click",e=>{if(!clearArm){clearArm=true;e.target.textContent="Tap again to clear";setTimeout(()=>{clearArm=false;e.target.textContent="Clear form"},3000);return}clearArm=false;e.target.textContent="Clear form";blank()});
+$("#shareall").addEventListener("click",()=>copy(ordered().map(textOf).join("\n————\n\n")));
 let pendingDel=null;
 $("#hist").addEventListener("click",e=>{const c=e.target.dataset.c,d=e.target.dataset.d;
- if(c){copy(textOf(sessions.find(s=>String(s.saved)===c)))}
+ if(c)copy(textOf(sessions.find(s=>String(s.saved)===c)));
  if(d){if(pendingDel!==d){pendingDel=d;e.target.textContent="Tap again to delete";return}
-  sessions=sessions.filter(s=>String(s.saved)!==d);pendingDel=null;store();render()}});
-render();
+  sessions=sessions.filter(s=>String(s.saved)!==d);pendingDel=null;ls.set(KEY,sessions);render()}});
+fill(ls.get(DKEY,{}));render();
 }
 </script>
 </body>
