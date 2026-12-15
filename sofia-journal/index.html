@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sofia's Practice Journal</title>
-<meta name="claude:search" content="A golf practice journal laid out like a scorecard. Log technique reps and notes, share a coded update a coach pastes into a coach view, play randomized-yardage wedge and mid-iron distance games and a target-line accuracy game shot by shot, with rules dropdowns and a weekly sessions goal tracker, enter putting test and 9-hole sim scores, then save each session. Shows past sessions, best scores and small trend charts for each drill, and copies a session summary to share with a coach.">
+<meta name="claude:search" content="A golf practice journal laid out like a scorecard. Log technique balls hit and notes, share a coded update a coach pastes into a coach view, play randomized-yardage wedge and mid-iron distance games and a target-line accuracy game shot by shot, with rules dropdowns and a weekly sessions goal tracker, enter putting test and 9-hole sim scores, then save each session. Shows past sessions, best scores and small trend charts for each drill, and copies a session summary to share with a coach.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -138,7 +138,7 @@ details .da button{min-height:40px;font-size:15px}
 <div class="card goal" id="goal"></div>
 <form class="card" id="f" autocomplete="off">
   <div class="top"><label for="date">Date</label><input type="date" id="date" required></div>
-  <h2 class="sec" style="border-top:0">Technique<small>Reps and notes</small></h2>
+  <h2 class="sec" style="border-top:0">Technique<small>Balls hit and notes</small></h2>
   <div id="tech"></div>
   <h2 class="sec">Competitive<small>Scores</small></h2>
   <div id="comp"></div>
@@ -198,7 +198,7 @@ const newGame=(id,club)=>GAMES[id].line?{shots:[],club}:{shots:[],target:rand(id
 let clubDraft="";
 const rand=id=>{const g=GAMES[id];return g.lo+Math.floor(Math.random()*(g.hi-g.lo+1))};
 
-$("#tech").innerHTML=TECH.map(([id,n])=>`<div class="row rt"><span class="n">${n}</span><div class="rp"><label for="r_${id}">Reps</label><input type="number" inputmode="numeric" min="0" id="r_${id}" aria-label="${n} reps"></div><input class="note" id="t_${id}" placeholder="Notes" aria-label="${n} notes"></div>`).join("");
+$("#tech").innerHTML=TECH.map(([id,n])=>`<div class="row rt"><span class="n">${n}</span><div class="rp"><label for="r_${id}">Balls hit</label><input type="number" inputmode="numeric" min="0" id="r_${id}" aria-label="${n} balls hit"></div><input class="note" id="t_${id}" placeholder="Notes" aria-label="${n} notes"></div>`).join("");
 $("#comp").innerHTML=COMP.map(c=>{if(c.game){const g=GAMES[c.id];return `<div class="game"><div class="gh"><b>${g.name}</b><small>${g.line?"Target line · 10 shots · max 100":`${g.lo}–${g.hi} yds · ${g.n} shots`}</small></div>${rulesBox(c.id)}<div id="g_${c.id}"></div></div>`}
  return `<div class="row"><label class="n lab" for="s_${c.id}">${c.name}${c.sub?`<small>${c.sub}</small>`:""}</label><input type="number" inputmode="numeric" min="0" ${c.max?`max="${c.max}"`:""} id="s_${c.id}" aria-label="${c.name} score">${RULES[c.id]?`<div style="grid-column:1/-1">${rulesBox(c.id)}</div>`:""}</div>`}).join("");
 
@@ -232,7 +232,7 @@ const fill=d=>{draftId=num(d.saved)??Date.now();$("#date").value=d.date||today()
 const blank=()=>{fill({saved:Date.now()});ls.del(DKEY);$("#out").style.display="none"};
 
 const textOf=s=>{let t="Sofia's practice: "+fmtDate(s.date)+"\n";
- const tl=TECH.filter(([id])=>s.reps?.[id]!==undefined||s.tnotes?.[id]).map(([id,n])=>"  "+n+": "+(s.reps?.[id]!==undefined?s.reps[id]+" reps":"")+(s.tnotes?.[id]?(s.reps?.[id]!==undefined?" (":"")+s.tnotes[id]+(s.reps?.[id]!==undefined?")":""):""));
+ const tl=TECH.filter(([id])=>s.reps?.[id]!==undefined||s.tnotes?.[id]).map(([id,n])=>"  "+n+": "+(s.reps?.[id]!==undefined?s.reps[id]+" balls":"")+(s.tnotes?.[id]?(s.reps?.[id]!==undefined?" (":"")+s.tnotes[id]+(s.reps?.[id]!==undefined?")":""):""));
  if(tl.length)t+="\nTechnique\n"+tl.join("\n")+"\n";
  const cl=[];COMP.forEach(c=>{const v=s.scores?.[c.id],gm=s.games?.[c.id];
   const club=s.clubs?.[c.id]?" ("+s.clubs[c.id]+")":"";
@@ -285,12 +285,12 @@ const render=()=>{
  $("#best").innerHTML=best||`<p class="empty">Save a competitive score to see best scores here.</p>`;
  const list=[...sessions].sort((a,b)=>b.date.localeCompare(a.date)||b.saved-a.saved);
  $("#hist").innerHTML=list.length?list.map(s=>{const reps=Object.values(s.reps||{}).reduce((a,b)=>a+b,0),sc=Object.keys(s.scores||{}).length;
-  return `<details><summary>${esc(fmtDate(s.date))}<small>${reps?reps+" reps · ":""}${sc} score${sc===1?"":"s"}</small></summary><pre>${esc(textOf(s).split("\n").slice(1).join("\n").trim())}</pre><div class="da">${COACH?"":`<button type="button" data-c="${s.saved}">Update Coach Kevin</button>`}<button type="button" data-d="${s.saved}">Delete</button></div></details>`}).join(""):`<p class="empty">No sessions yet.</p>`;
+  return `<details><summary>${esc(fmtDate(s.date))}<small>${reps?reps+" balls · ":""}${sc} score${sc===1?"":"s"}</small></summary><pre>${esc(textOf(s).split("\n").slice(1).join("\n").trim())}</pre><div class="da">${COACH?"":`<button type="button" data-c="${s.saved}">Update Coach Kevin</button>`}<button type="button" data-d="${s.saved}">Delete</button></div></details>`}).join(""):`<p class="empty">No sessions yet.</p>`;
  $("#shareall").style.display=list.length?"":"none";drawTrends();drawGoal()};
 
 $("#f").addEventListener("input",e=>{if(e.target.id==="club_line10")clubDraft=e.target.value;saveDraft()});
 $("#f").addEventListener("submit",e=>{e.preventDefault();const s=read();
- if(isEmpty(s)){say("Enter some reps or a score first.");return}
+ if(isEmpty(s)){say("Enter balls hit or a score first.");return}
  sessions.push(s);const ok=ls.set(KEY,sessions);blank();
  say(ok?"Session saved.":"Saved for now, but this browser can't keep it after closing. Copy to share before you leave.");render()});
 $("#share").addEventListener("click",()=>{const s=read();if(isEmpty(s)){say("Enter something to share.");return}s.goal=goal;copy(textOf(s)+"\n"+weekLine(s.date)+"\n\nCode for Coach's journal:\n"+enc([s]))});
